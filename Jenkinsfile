@@ -1,25 +1,25 @@
 pipeline {
-    agent {
-        node {
-            label 'docker-cloud-agent'
-          }
+  agent none
+  options {
+    disableConcurrentBuilds()
+    timestamps()
+    timeout(time: 60, unit: 'MINUTES')
+  }
+  stages {
+    stage('Deploy') {
+      when {
+        beforeAgent true
+        branch 'main'
       }
-    stages {
-        stage('Build') {
-            steps {
-                echo "Building.."
-                sh '''
-                docker build -f dockerfiles/prod.dockerfile . -t strength-application:${BUILD_ID}
-                '''
-            }
+      agent { label 'ci-release' }
+      steps {
+        withCredentials([usernamePassword(credentialsId: 'ghcr-publish', usernameVariable: 'GHCR_USER', passwordVariable: 'GHCR_TOKEN')]) {
+          sh 'ci-deploy-container --file dockerfiles/prod.dockerfile strength-application'
         }
-        stage('Deploy') {
-            steps {
-                echo 'Deploy....'
-                sh '''
-                (docker stop strength-application || true) && (docker container wait strength-application || true) && docker run -p 3333:80 -d --name "strength-application" --restart always --rm strength-application:${BUILD_ID}
-                '''
-            }
-        }
+      }
+      post {
+        always { cleanWs() }
+      }
     }
+  }
 }
