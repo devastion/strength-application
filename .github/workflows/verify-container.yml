@@ -1,0 +1,29 @@
+name: Verify Nix container
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+      - name: Build and load the Linux image
+        run: |
+          nix build --no-write-lock-file --builders '' .#container
+          podman load --input result
+      - name: Check non-root startup, readiness and writable cache
+        run: bash scripts/test-image podman localhost/strength-application:latest

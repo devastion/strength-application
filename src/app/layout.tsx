@@ -2,8 +2,8 @@ import { Providers } from "@lib/providers";
 import { Navigation } from "@modules/Navigation";
 import { Settings } from "@modules/Settings";
 import { cn } from "@root/lib/utils";
-import type { Metadata } from "next";
-import type { Viewport } from "next";
+import type { Metadata, Viewport } from "next";
+
 import "./globals.css";
 
 export const metadata: Metadata = {
