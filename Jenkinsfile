@@ -14,7 +14,7 @@ pipeline {
       agent { label 'ci-release' }
       steps {
         withCredentials([usernamePassword(credentialsId: 'ghcr-publish', usernameVariable: 'GHCR_USER', passwordVariable: 'GHCR_TOKEN')]) {
-          sh 'ci-deploy-container --file dockerfiles/prod.dockerfile strength-application'
+          sh 'ci-deploy-container --file dockerfiles/prod.dockerfile --test-image scripts/test-image strength-application'
         }
       }
       post {

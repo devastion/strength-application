@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+engine=${1:?expected docker or podman}
+image=${2:?expected local candidate image}
+case $engine in
+  docker) fs=(--read-only) ;;
+  podman) fs=(--read-only --read-only-tmpfs=false) ;;
+  *) exit 2 ;;
+esac
+cid=$("$engine" run -d --network none "${fs[@]}" --cap-drop ALL \
+  --security-opt no-new-privileges --tmpfs /app/.next/cache:rw,nosuid,nodev,noexec,size=64m,uid=1001,gid=1001,mode=0700 "$image")
+trap '"$engine" rm -f "$cid" >/dev/null' EXIT
+"$engine" exec "$cid" node -e '
+  const fs = require("node:fs");
+  if (process.getuid() !== 1001 || process.getgid() !== 1001) process.exit(1);
+  const file = "/app/.next/cache/.write-test";
+  fs.writeFileSync(file, "ok"); fs.unlinkSync(file);
+'
+for ((i=0; i<15; i++)); do
+  if "$engine" exec "$cid" node -e '
+    fetch("http://127.0.0.1:3000/api/healthcheck", {signal: AbortSignal.timeout(2000)})
+      .then(async r => { if (r.status !== 200 || (await r.json()).status !== "ok") process.exit(1); })
+      .catch(() => process.exit(1));
+  '; then exit 0; fi
+  sleep 1
+done
+echo 'candidate failed the loopback health check' >&2
+exit 1

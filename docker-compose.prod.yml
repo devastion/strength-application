@@ -1,9 +1,12 @@
-version: "3"
-
 services:
   strength-app-prod:
     build:
       context: .
       dockerfile: dockerfiles/prod.dockerfile
+    read_only: true
+    tmpfs:
+      - /app/.next/cache:rw,nosuid,nodev,noexec,size=64m,uid=1001,gid=1001,mode=0700
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     ports:
-      - "3003:80"
+      - "3003:3000"

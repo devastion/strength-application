@@ -28,4 +28,21 @@ Roadmap:
 3. `npx husky install`
 4. You can use `npm run commit` to commit with commitizen.
 
+## Release image
+
+The production Dockerfile pins the Node 24 LTS base by manifest digest and runs Next.js as `nextjs` (UID/GID 1001). When updating the base, verify the official `library/node` digest and build and test the candidate before release. On a disposable Linux host:
+
+```sh
+docker build -f dockerfiles/prod.dockerfile -t strength-ci .
+bash scripts/test-image docker strength-ci
+```
+
+The smoke test checks the runtime identity, a writable `/app/.next/cache` tmpfs, and `/api/healthcheck` on an isolated container with a read-only root. GitHub Actions only builds and tests. The trusted Jenkins `main` job requires the revision of `ci-deploy-container` that supports `--test-image`; it publishes the commit tag and promotes the digest to GHCR `latest` only after the IdeaPad reports readiness.
+
+## Nix webhook release (opt-in)
+
+`flake.nix` exposes `packages.x86_64-linux.container`, a named Podman-loadable image tarball with the Next.js standalone server on port 3000. The source checkout must contain `flake.nix` and `flake.lock`. Run `nix build .#container` on disposable x86-64 Linux, then `podman load --input result` to test it; this does not activate anything. The Nix build uses the pinned Node 24 and `package-lock.json`; changing dependencies requires recalculating `npmDepsHash` in `flake.nix`. Next's former Google-hosted Inter download could not work in a network-isolated Nix build, so the app now uses the local system sans-serif font.
+
+The existing Jenkins/GHCR release and the server's `strength-application` Quadlet still own the live container. **Do not enable a webhook deployment with the same container name until an operator deliberately retires that Quadlet, its CI deploy path and its existing Caddy loopback route.** For the new webhook system, configure the actual GitHub repository, `strength-application.devastion.com`, container port 3000 and an unused loopback `hostPort` in the IdeaPad `homelab.deployments` option; follow [the homelab onboarding guide](https://github.com/devastion/nix-config/blob/main/docs/ideapad-push-deploy.md) for the sops secret, webhook and Tunnel route. Set `tmpfses = [ "/app/.next/cache:rw,nosuid,nodev,noexec,size=64m,uid=1001,gid=1001,mode=0700" ];` on its new deployment entry to keep the Next.js cache writable without persisting it in the container overlay. The old Quadlet's read-only root, capability drop and resource limits are not automatically transferred by the generic webhook module; review hardening before cutover.
+
 ![Iphone 12 Pro Screenshot](screenshots/iphone_12_pro.png)
