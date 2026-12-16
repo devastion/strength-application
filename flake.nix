@@ -7,21 +7,45 @@
     let
       system = "x86_64-linux";
       pkgs = import nixpkgs { inherit system; };
+      caddyConfig = pkgs.writeTextDir "etc/caddy/Caddyfile" ''
+        {
+          admin off
+          persist_config off
+        }
+        :8080 {
+          root * /srv
+          encode zstd gzip
+          try_files {path} {path}.html {path}/index.html
+          file_server {
+            disable_canonical_uris
+          }
+          @hashed path /_next/static/*
+          header @hashed Cache-Control "public, max-age=31536000, immutable"
+          handle_errors 404 {
+            rewrite * /404.html
+            file_server
+          }
+        }
+      '';
       app = pkgs.buildNpmPackage {
         pname = "strength-application";
         version = "0.1.0";
         src = ./.;
         nodejs = pkgs.nodejs_24;
         npmDepsHash = "sha256-2dcS47GCMhPC8Jdd9Ud/giZYnWt+d/p5gXHnsYGfRK4=";
-        env.NEXT_TELEMETRY_DISABLED = "1";
+        # wilks ships compiled JS; its preinstall fetches an unpinned package-manager check.
+        npmRebuildFlags = [ "--ignore-scripts" ];
+        env = {
+          NEXT_TELEMETRY_DISABLED = "1";
+          STRENGTH_STATIC_EXPORT = "1";
+        };
         installPhase = ''
           runHook preInstall
-          mkdir -p "$out/app/.next"
-          cp -R .next/standalone/. "$out/app/"
-          cp -R .next/static "$out/app/.next/static"
-          cp -R public "$out/app/public"
-          mkdir -p "$out/app/.next/cache"
-          chmod 1777 "$out/app/.next/cache"
+          test -s out/index.html
+          test -s out/wilks.html
+          test -s out/404.html
+          mkdir -p "$out/srv"
+          cp -R out/. "$out/srv/"
           runHook postInstall
         '';
       };
@@ -36,27 +60,24 @@
             name = "strength-application-root";
             paths = [
               app
-              pkgs.nodejs_24
+              pkgs.caddy
+              caddyConfig
             ];
             pathsToLink = [
-              "/app"
+              "/srv"
               "/bin"
+              "/etc"
             ];
           };
           config = {
-            WorkingDir = "/app";
             User = "1001:1001";
-            Env = [
-              "NODE_ENV=production"
-              "NEXT_TELEMETRY_DISABLED=1"
-              "HOSTNAME=0.0.0.0"
-              "PORT=3000"
-            ];
             Cmd = [
-              "/bin/node"
-              "server.js"
+              "/bin/caddy"
+              "run"
+              "--config"
+              "/etc/caddy/Caddyfile"
             ];
-            ExposedPorts."3000/tcp" = { };
+            ExposedPorts."8080/tcp" = { };
           };
         };
         default = app;
