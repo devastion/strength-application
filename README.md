@@ -41,8 +41,17 @@ The smoke test checks the runtime identity, a writable `/app/.next/cache` tmpfs,
 
 ## Nix webhook release (opt-in)
 
-`flake.nix` exposes `packages.x86_64-linux.container`, a named Podman-loadable image tarball with the Next.js standalone server on port 3000. The source checkout must contain `flake.nix` and `flake.lock`. Run `nix build .#container` on disposable x86-64 Linux, then `podman load --input result` to test it; this does not activate anything. The Nix build uses the pinned Node 24 and `package-lock.json`; changing dependencies requires recalculating `npmDepsHash` in `flake.nix`. Next's former Google-hosted Inter download could not work in a network-isolated Nix build, so the app now uses the local system sans-serif font.
+`flake.nix` builds a Next.js static export and packages it in `packages.x86_64-linux.container`. The image serves the export with Caddy on port 8080 as UID/GID 1001; it has no Node server or writable cache. Node 24 and `package-lock.json` are used at build time only. When dependencies change, recalculate `npmDepsHash` in `flake.nix`.
 
-The existing Jenkins/GHCR release and the server's `strength-application` Quadlet still own the live container. **Do not enable a webhook deployment with the same container name until an operator deliberately retires that Quadlet, its CI deploy path and its existing Caddy loopback route.** For the new webhook system, configure the actual GitHub repository, `strength-application.devastion.com`, container port 3000 and an unused loopback `hostPort` in the IdeaPad `homelab.deployments` option; follow [the homelab onboarding guide](https://github.com/devastion/nix-config/blob/main/docs/ideapad-push-deploy.md) for the sops secret, webhook and Tunnel route. Set `tmpfses = [ "/app/.next/cache:rw,nosuid,nodev,noexec,size=64m,uid=1001,gid=1001,mode=0700" ];` on its new deployment entry to keep the Next.js cache writable without persisting it in the container overlay. The old Quadlet's read-only root, capability drop and resource limits are not automatically transferred by the generic webhook module; review hardening before cutover.
+Run `STRENGTH_STATIC_EXPORT=1 npm run build` to generate `out/` locally. On disposable x86-64 Linux, build the release image with `nix build --builders '' .#container`, load it with `podman load --input result`, and smoke-test it with a read-only root and no writable tmpfs:
+
+```sh
+podman run --rm --read-only --read-only-tmpfs=false --cap-drop=ALL \
+  --security-opt=no-new-privileges -p 127.0.0.1:18082:8080 localhost/strength-application:latest
+```
+
+Check `/` and `/wilks` return 200 and a missing URL returns 404. In a browser, try both calculators and verify lift history survives reload. The webhook uses `/` for readiness; `/api/healthcheck` is for the legacy Node image, which the default build and Jenkins jobs still produce.
+
+Keep the IdeaPad webhook deployment disabled until the legacy Quadlet, Jenkins publisher and Caddy route have been checked and the first delivery is scheduled. Keep the existing HTTPS hostname so browser-local history remains available.
 
 ![Iphone 12 Pro Screenshot](screenshots/iphone_12_pro.png)
