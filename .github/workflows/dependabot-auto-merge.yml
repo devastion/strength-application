@@ -1,0 +1,37 @@
+name: Dependabot auto-merge
+
+# Cloudflare runs `npm run verify` on every branch and reports it as a check.
+# Merge a Dependabot pull request into development once that check passes.
+on:
+  check_run:
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  merge:
+    if: >-
+      github.event.check_run.app.slug == 'cloudflare-workers-and-pages' &&
+      github.event.check_run.name == 'Workers Builds: strength-application' &&
+      github.event.check_run.conclusion == 'success' &&
+      github.event.check_run.pull_requests[0].base.ref == 'development'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR: ${{ github.event.check_run.pull_requests[0].number }}
+      HEAD_SHA: ${{ github.event.check_run.head_sha }}
+    steps:
+      - name: Merge if opened by Dependabot
+        run: |
+          author=$(gh api "repos/$GH_REPO/pulls/$PR" --jq .user.login)
+          if [[ "$author" != "dependabot[bot]" ]]; then
+            echo "Pull request $PR was opened by $author, skipping."
+            exit 0
+          fi
+          # Only merges the exact commit that was checked.
+          gh pr merge "$PR" --merge --match-head-commit "$HEAD_SHA"
