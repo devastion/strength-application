@@ -89,5 +89,5 @@
       }
     }
   ],
-  "ignorePatterns": ["syncStorage.js"]
+  "ignorePatterns": ["syncStorage.js", "cloudflare.config.ts"]
 }

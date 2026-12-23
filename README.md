@@ -12,13 +12,13 @@ Tech Stack:
 - Redux / Redux Toolkit / Redux Persist
 - Jest w/ React Testing Library
 - RadixUI (shadcn) & TailwindCSS
-- Jenkins
+- Cloudflare Workers
 
 Roadmap:
 
 - [x] Wilks Page
-- [x] Switch from AWS to VPS
-- [x] CI/CD Pipeline - using VPS with jenkins container and action to trigger the pipeline. AWS is quiet expensive for my hobby projects and moved everything on my own VPS.
+- [x] Switch from AWS to VPS, then to Cloudflare Workers
+- [x] CI/CD Pipeline - Cloudflare builds and deploys every push through its GitHub App.
 - [x] History
 
 ## How to start the project
@@ -28,29 +28,22 @@ Roadmap:
 3. `npx husky install`
 4. You can use `npm run commit` to commit with commitizen.
 
-## Release image
+## Deployment
 
-The production Dockerfile pins the Node 24 LTS base by manifest digest and runs Next.js as `nextjs` (UID/GID 1001). When updating the base, verify the official `library/node` digest and build and test the candidate before release. On a disposable Linux host:
+`npm run build` writes a static export to `out/`. Cloudflare serves it as an assets-only Worker, configured in `cloudflare.config.ts`; `public/_headers` sets long-lived caching for hashed assets.
 
-```sh
-docker build -f dockerfiles/prod.dockerfile -t strength-ci .
-bash scripts/test-image docker strength-ci
-```
+The Cloudflare Workers & Pages GitHub App builds every push with `npm run verify` (types, lint, tests and build):
 
-The smoke test checks the runtime identity, a writable `/app/.next/cache` tmpfs, and `/api/healthcheck` on an isolated container with a read-only root. The legacy Docker GitHub Actions workflow only builds and tests. The Jenkins `Deploy` stage is disabled in this repository; Jenkins must load that revision before the old Node-image deployment stops.
+- `main` deploys to production.
+- Every other branch gets a preview URL.
 
-## Nix static image (IdeaPad polling)
-
-`flake.nix` builds a Next.js static export and packages it in `packages.x86_64-linux.container`. The image serves the export with Caddy on port 8080 as UID/GID 1001; it has no Node server or writable cache. Node 24 and `package-lock.json` are used at build time only. When dependencies change, recalculate `npmDepsHash` in `flake.nix`.
-
-The `Verify and publish Nix container` workflow builds and smoke-tests pull requests, then publishes tested `main` images as `ghcr.io/devastion/strength-application-static:<commit>` and `:production`. The IdeaPad polls the `production` tag; no inbound webhook is used. After the first successful push, change this GHCR package's visibility to **Public** so the host can pull it without registry credentials. GitHub Actions needs the repository's `packages: write` permission.
-
-Run `STRENGTH_STATIC_EXPORT=1 npm run build` to generate `out/` locally. On disposable x86-64 Linux, build the image with `nix build --builders '' .#container`, load it with `podman load --input result`, and run the same read-only route check used by Actions:
+The build settings are stored in Cloudflare, under the Worker's **Settings > Builds**. To check a deployment locally without uploading it:
 
 ```sh
-bash scripts/test-static-image podman localhost/strength-application:latest 18082 / /wilks
+npm run verify
+npx cf deploy ./out --dry-run
 ```
 
-The check verifies UID/GID 1001, read-only startup, `/` and `/wilks` responses, and a 404 for a missing route. In a browser, try both calculators and verify lift history survives reload. The old Node image's GHCR `latest` tag and `/api/healthcheck` are unrelated to the static image polled by IdeaPad. Keep the existing HTTPS hostname so browser-local history remains available.
+Lift history is stored in the browser's localStorage for the site's hostname, so changing the hostname loses it.
 
 ![Iphone 12 Pro Screenshot](screenshots/iphone_12_pro.png)
