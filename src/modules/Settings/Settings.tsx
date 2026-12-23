@@ -11,6 +11,7 @@ import {
   DialogTrigger,
 } from "@components/ui/dialog";
 import { Separator } from "@components/ui/separator";
+import { formulas } from "@lib/formulas";
 import {
   selectFormulaState,
   setFormulaState,
@@ -31,26 +32,6 @@ const themeItems: ItemsType[] = [
 const unitItems: ItemsType[] = [
   { name: "Kilograms", value: "kilograms" },
   { name: "Pounds", value: "pounds" },
-];
-
-const formulasItems: ItemsType[] = [
-  { name: "Brzycki's formula", value: "weight * (36 / (37 - reps))" },
-  {
-    name: "Epley's formula",
-    value: "weight * (1 + 0.0333 * reps)",
-  },
-  {
-    name: "Lander's formula",
-    value: "(100 * weight) / (101.3 - 2.67123 * reps)",
-  },
-  {
-    name: "Lombardi's formula",
-    value: "weight * reps ^ 0.1",
-  },
-  {
-    name: "O'Conner's formula",
-    value: "weight * (1 + 0.025 * reps)",
-  },
 ];
 
 export const Settings = () => {
@@ -111,7 +92,7 @@ export const Settings = () => {
         <SelectButton
           label="Select Formula"
           placeholder="Select Formula"
-          items={formulasItems}
+          items={formulas}
           value={formula}
           setValue={setFormula}
           heading="Select Formula"
