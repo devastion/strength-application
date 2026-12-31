@@ -1,10 +1,10 @@
 "use client";
 import React from "react";
+import { calculateOneRepMax } from "@lib/formulas";
 import { selectFormulaState } from "@lib/redux/slices/formulaSlice";
 import { selectUnitsState } from "@lib/redux/slices/unitsSlice";
 import { History } from "@modules//History";
 import { useAppSelector } from "@root/hooks";
-import { Parser } from "expr-eval";
 
 import { InputRm } from "./components/InputRm";
 export const OneRepMax = () => {
@@ -38,14 +38,9 @@ export const OneRepMax = () => {
   const formulaState = useAppSelector(selectFormulaState);
   const unitState = useAppSelector(selectUnitsState);
   const unit = unitState === "kilograms" ? "KG" : "LB";
-  const expression = Parser.parse(formulaState);
   const result =
     deferredWeight && deferredReps
-      ? Math.round(
-          // ? the package is types as any
-          // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-          expression.evaluate({ weight: weight, reps: reps })
-        )
+      ? calculateOneRepMax(formulaState, Number(weight), Number(reps))
       : 0;
 
   return (

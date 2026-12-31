@@ -1,3 +1,4 @@
+import { defaultFormula } from "@lib/formulas";
 import type { RootState } from "@lib/redux/store";
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 
@@ -6,7 +7,7 @@ interface FormulaState {
 }
 
 const initialState: FormulaState = {
-  formula: "weight * (36 / (37 - reps))",
+  formula: defaultFormula,
 };
 
 export const formulaSlice = createSlice({
