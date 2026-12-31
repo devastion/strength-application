@@ -10,7 +10,7 @@ export default defineConfig({
       notFoundHandling: "404-page",
     },
     domains: ["strength-application.devastion.com"],
-    workersDev: true,
-    previewUrls: true,
+    workersDev: false,
+    previewUrls: false,
   },
 });
