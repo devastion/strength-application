@@ -27,21 +27,16 @@ export const Navigation = () => {
 
   const menuItems = paths.map((path, key) => (
     <NavigationMenuItem key={key}>
-      <Link
-        href={path.url}
-        legacyBehavior
-        passHref
+      <NavigationMenuLink
+        asChild
+        className={cn(
+          navigationMenuTriggerStyle(),
+          "dark:bg-transparent dark:text-slate-100"
+        )}
+        active={pathName === path.url}
       >
-        <NavigationMenuLink
-          className={cn(
-            navigationMenuTriggerStyle(),
-            "dark:bg-transparent dark:text-slate-100"
-          )}
-          active={pathName === path.url}
-        >
-          {path.name}
-        </NavigationMenuLink>
-      </Link>
+        <Link href={path.url}>{path.name}</Link>
+      </NavigationMenuLink>
     </NavigationMenuItem>
   ));
   return (

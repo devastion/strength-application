@@ -18,7 +18,7 @@ Roadmap:
 
 - [x] Wilks Page
 - [x] Switch from AWS to VPS, then to Cloudflare Workers
-- [x] CI/CD Pipeline - Cloudflare builds and deploys every push through its GitHub App.
+- [x] CI/CD Pipeline - Cloudflare builds every push and deploys `main` through its GitHub App.
 - [x] History
 
 ## How to start the project
@@ -30,12 +30,12 @@ Roadmap:
 
 ## Deployment
 
-`npm run build` writes a static export to `out/`. Cloudflare serves it as an assets-only Worker, configured in `cloudflare.config.ts`; `public/_headers` sets long-lived caching for hashed assets.
+`npm run build` writes a static export to `out/`. Cloudflare serves it as an assets-only Worker, configured in `cloudflare.config.ts`; `public/_headers` sets security headers and long-lived caching for hashed assets. The build adds the hashes of inline scripts to its Content Security Policy.
 
 The Cloudflare Workers & Pages GitHub App builds every push with `npm run verify` (types, lint, tests and build):
 
 - `main` deploys to production.
-- Every other branch gets a preview URL.
+- Every other branch is only checked. Preview URLs are disabled in `cloudflare.config.ts`.
 
 The build settings are stored in Cloudflare, under the Worker's **Settings > Builds**. To check a deployment locally without uploading it:
 
